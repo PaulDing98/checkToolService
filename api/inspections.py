@@ -83,7 +83,7 @@ def get_recent(
             score_letter = "C"
 
         items.append(RecentInspectionItem(
-            id=r.id,
+            id=task.id if task else r.id,
             name=task.name if task else "未知",
             location=task.location if task else "",
             score=score_letter,
@@ -142,8 +142,13 @@ def _build_detail_response(result) -> InspectionDetailResponse:
         score=result.score,
         hazard_ids=hazard_ids,
         special_scenarios=special_scenarios,
+        venue_type=result.venue_type,
         images=images,
         level=result.level,
         created_at=result.created_at.strftime("%Y-%m-%d %H:%M") if result.created_at else "",
         inspection_no=inspection_no,
+        remarks=result.remarks or "",
+        result=result.result or "合格",
+        contact_name=result.contact_name or "",
+        contact_phone=result.contact_phone or "",
     )

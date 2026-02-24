@@ -12,11 +12,16 @@ from schema.schemas import (
     SystemConfigItem, SystemConfigCreate,
     MessageResponse
 )
-from service import auth_service, admin_service
+from api.inspections import _build_detail_response
+from service import auth_service, admin_service, inspection_service
 from repository import admin_repo
 from model.models import User
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
+
+@router.get("/ping")
+def admin_ping():
+    return {"status": "ok", "message": "Admin API is working"}
 
 # ==================== 认证 ====================
 
@@ -27,9 +32,12 @@ def admin_login(login_data: LoginRequest, db: Session = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=401, detail="用户名或密码错误")
     
-    # 简单权限检查
-    if "管理员" not in user.role:
-        pass # 暂不做严格拦截，方便测试
+    # 严格权限验证：只有 系统管理员 角色允许登录 Web 管理后台
+    if user.role != "系统管理员":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, 
+            detail="一线巡检员无权登录管理后台，请使用手机 App 登录"
+        )
         
     access_token = auth_service.create_access_token(user_id=user.id)
     return LoginResponse(
@@ -39,6 +47,13 @@ def admin_login(login_data: LoginRequest, db: Session = Depends(get_db)):
         role=user.role,
         employee_id=user.employee_id
     )
+
+
+@router.post("/logout", response_model=MessageResponse)
+def admin_logout():
+    """管理员登出"""
+    return MessageResponse(message="管理员已成功注销")
+
 
 # ==================== Dashboard ====================
 
@@ -74,16 +89,22 @@ def list_tasks(
     return [
         AdminTaskItem(
             id=str(t.id),
-            unit=t.name.split(" - ")[0] if " - " in t.name else t.name, # 简单解析
+            unit=t.name.split(" - ")[0] if " - " in t.name else t.name,
             category=t.category or t.type,
             area=t.area or "未知",
             inspector=t.inspector_name or (t.assignee.name if t.assignee else "待定"),
             inspectorInitial=(t.inspector_name[0] if t.inspector_name else "?") if not t.assignee else t.assignee.name[0],
             priority=t.priority,
-            status={
-                "Available": "待处理", "InProgress": "进行中", "Completed": "已结案"
-            }.get(t.status, t.status),
-            date=t.deadline, # 暂用截止日期
+            status=(
+                "整改中" if t.status == "Completed" and t.result and t.result.result == "不合格" 
+                else {
+                    "Available": "待处理", 
+                    "InProgress": "进行中", 
+                    "Completed": "已结案"
+                }.get(t.status, t.status)
+            ),
+            date=t.deadline,
+            score=t.result.score if t.result else None
         ) for t in tasks
     ]
 
@@ -99,6 +120,21 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     if admin_repo.delete_task(db, task_id):
         return MessageResponse(message="删除成功")
     raise HTTPException(404, "任务不存在")
+
+@router.post("/tasks/{task_id}/return")
+def return_task(task_id: int, db: Session = Depends(get_db)):
+    """退回任务到任务池"""
+    if admin_repo.return_task_to_pool(db, task_id):
+        return MessageResponse(message="任务已成功退回到任务池")
+    raise HTTPException(404, "任务不存在")
+
+@router.get("/tasks/{task_id}/result")
+def get_task_inspection_result(task_id: int, db: Session = Depends(get_db)):
+    """获取指定任务的巡检报告详情"""
+    result = inspection_service.get_inspection_by_task(db, task_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="该任务暂无巡检报告数据")
+    return _build_detail_response(result)
 
 # ==================== 人员管理 ====================
 

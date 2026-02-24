@@ -84,6 +84,18 @@ def delete_task(db: Session, task_id: int):
         return True
     return False
 
+def return_task_to_pool(db: Session, task_id: int):
+    """退回任务到任务池"""
+    task = db.query(InspectionTask).filter(InspectionTask.id == task_id).first()
+    if task:
+        task.status = "Available"
+        task.assigned_to = None
+        task.inspector_name = ""
+        db.commit()
+        db.refresh(task)
+        return task
+    return None
+
 # ==================== 系统配置 ====================
 
 def get_configs(db: Session):

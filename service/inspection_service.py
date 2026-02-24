@@ -27,30 +27,59 @@ def _calculate_level(score: int) -> str:
 def submit_inspection(db: Session, data: InspectionSubmit, inspector_id: int) -> InspectionResult:
     """
     提交巡检结果
-    1. 创建巡检结果记录
+    1. 检查是否已存在该任务的结果，存在则更新，不存在则创建
     2. 将任务标记为已完成
     3. 更新用户检查计数
     """
-    result = InspectionResult(
-        task_id=data.task_id,
-        inspector_id=inspector_id,
-        score=data.score,
-        hazard_ids=",".join(data.hazard_ids),
-        special_scenarios=",".join(data.special_scenarios),
-        gps_location=data.gps_location,
-        images=",".join(data.images),
-        level=_calculate_level(data.score),
-        created_at=datetime.utcnow(),
-    )
-    result = inspection_repo.create_result(db, result)
+    # 检查是否已存在结果
+    existing_result = inspection_repo.get_result_by_task_id(db, data.task_id)
+    
+    if existing_result:
+        # 更新记录
+        existing_result.score = data.score
+        existing_result.hazard_ids = ",".join(data.hazard_ids)
+        existing_result.special_scenarios = ",".join(data.special_scenarios)
+        existing_result.venue_type = data.venue_type or ""
+        existing_result.remarks = data.remarks
+        existing_result.result = data.result
+        existing_result.contact_name = data.contact_name
+        existing_result.contact_phone = data.contact_phone
+        existing_result.gps_location = data.gps_location
+        existing_result.images = ",".join(data.images)
+        existing_result.level = _calculate_level(data.score)
+        existing_result.created_at = datetime.utcnow() # 更新提交时间
+        
+        db.commit()
+        db.refresh(existing_result)
+        result = existing_result
+    else:
+        # 创建新记录
+        result = InspectionResult(
+            task_id=data.task_id,
+            inspector_id=inspector_id,
+            score=data.score,
+            hazard_ids=",".join(data.hazard_ids),
+            special_scenarios=",".join(data.special_scenarios),
+            venue_type=data.venue_type or "",
+            remarks=data.remarks,
+            result=data.result,
+            contact_name=data.contact_name,
+            contact_phone=data.contact_phone,
+            gps_location=data.gps_location,
+            images=",".join(data.images),
+            level=_calculate_level(data.score),
+            created_at=datetime.utcnow(),
+        )
+        result = inspection_repo.create_result(db, result)
 
-    # 标记任务为已完成
+    # 标记任务为已完成（冗余操作但保证一致性）
     task_repo.complete_task(db, data.task_id)
 
-    # 更新用户统计
-    user_repo.increment_inspection_count(db, inspector_id)
+    # 如果是第一次提交，更新用户统计（简单判断：如果之前没结果）
+    if not existing_result:
+        user_repo.increment_inspection_count(db, inspector_id)
 
-    logger.info(f"Inspector {inspector_id} submitted result for task {data.task_id}, score={data.score}")
+    logger.info(f"Inspector {inspector_id} {'updated' if existing_result else 'submitted'} result for task {data.task_id}, score={data.score}")
     return result
 
 

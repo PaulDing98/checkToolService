@@ -87,6 +87,12 @@ def init_db():
         ("h5", "堆放易燃杂物", "Medium"),
         ("h6", "消防栓损坏", "High"),
         ("h7", "应急灯故障", "Low"),
+        ("h10", "线路老化", "High"),
+        ("h11", "空开功率不足", "High"),
+        ("h12", "线头裸露", "High"),
+        ("h13", "飞线", "Medium"),
+        ("h14", "私拉乱接", "High"),
+        ("h15", "接地问题", "Medium"),
     ]
     
     for code, label, risk in hazards_data:
@@ -190,6 +196,19 @@ def init_db():
 def seed_configs(db: Session):
     """单独补充配置数据"""
     if db.query(SystemConfig).count() > 0:
+        # 如果已经有了，检查是否需要补充 hazard 类型
+        if db.query(SystemConfig).filter(SystemConfig.type == "hazard").count() == 0:
+            hazards = [
+                SystemConfig(type="hazard", label="线路老化", icon="warning", icon_color="text-orange-500"),
+                SystemConfig(type="hazard", label="空开功率不足", icon="warning", icon_color="text-orange-500"),
+                SystemConfig(type="hazard", label="线头裸露", icon="warning", icon_color="text-orange-500"),
+                SystemConfig(type="hazard", label="飞线", icon="warning", icon_color="text-orange-500"),
+                SystemConfig(type="hazard", label="私拉乱接", icon="warning", icon_color="text-orange-500"),
+                SystemConfig(type="hazard", label="接地问题", icon="warning", icon_color="text-orange-500"),
+            ]
+            for c in hazards:
+                db.add(c)
+            db.commit()
         return
         
     configs = [
@@ -198,6 +217,12 @@ def seed_configs(db: Session):
         SystemConfig(type="occasion", label="集宿楼", icon="drag_indicator", disabled=True),
         SystemConfig(type="scenario", label="电池/电瓶", icon="battery_charging_full", icon_color="text-primary"),
         SystemConfig(type="scenario", label="危化品", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="线路老化", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="空开功率不足", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="线头裸露", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="飞线", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="私拉乱接", icon="warning", icon_color="text-orange-500"),
+        SystemConfig(type="hazard", label="接地问题", icon="warning", icon_color="text-orange-500"),
     ]
     for c in configs:
         db.add(c)

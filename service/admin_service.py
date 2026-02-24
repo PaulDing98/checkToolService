@@ -60,18 +60,16 @@ def create_worker(db: Session, name: str, phone: str, role: str):
 def create_task_dispatch(db: Session, data: dict):
     """创建并分发任务"""
     task = InspectionTask(
-        name=f"{data['unit']} - {data['category']}",
-        unit=data['unit'],
+        name=data['unit'], # 映射为模型中的 name 字段
         category=data['category'],
         area=data['area'],
         priority=data['priority'],
-        venue_type="商铺", # 默认
+        venue_type="商铺", # 默认值
         deadline=data['deadline'] or (datetime.now() + timedelta(days=3)).strftime("%Y-%m-%d"),
         location=f"{data['area']} {data['unit']}",
-        distance="500m", # 模拟
+        distance="500m", # 模拟数据
         status="Available",
-        inspector_name=data['inspector'], # 仅记录名字，暂不强关联ID
-        inspectorInitial=data['inspector'][0] if data['inspector'] else "?"
+        inspector_name=data['inspector'], # 仅记录名字，用于展示
     )
     
     # 如果指定了检查员，尝试关联 ID
@@ -86,11 +84,20 @@ def create_task_dispatch(db: Session, data: dict):
 
 def add_config(db: Session, type: str, label: str):
     """添加配置项"""
+    # 映射图标与颜色
+    config_meta = {
+        "area": {"icon": "location_on", "color": "text-green-500"},
+        "occasion": {"icon": "storefront", "color": "text-blue-500"},
+        "scenario": {"icon": "category", "color": "text-purple-500"},
+        "hazard": {"icon": "warning", "color": "text-orange-500"},
+    }
+    meta = config_meta.get(type, {"icon": "settings", "color": "text-slate-500"})
+    
     config = SystemConfig(
         type=type,
         label=label,
-        icon="drag_indicator" if type == "occasion" else "star",
-        icon_color="text-primary" if type == "scenario" else "",
+        icon=meta["icon"],
+        icon_color=meta["color"],
         disabled=False,
         sort_order=0
     )

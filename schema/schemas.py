@@ -80,8 +80,13 @@ class InspectionSubmit(BaseModel):
     score: int = Field(..., ge=0, le=100)
     hazard_ids: list[str] = Field(default_factory=list, description="选中的隐患编码列表")
     special_scenarios: list[str] = Field(default_factory=list, description="特殊场景列表")
+    venue_type: Optional[str] = Field(None, description="巡检场合")
     gps_location: str = ""
     images: list[str] = Field(default_factory=list, description="图片路径列表")
+    remarks: str = ""
+    result: str = "合格"
+    contact_name: str = ""
+    contact_phone: str = ""
 
 
 class InspectionDetailResponse(BaseModel):
@@ -95,10 +100,15 @@ class InspectionDetailResponse(BaseModel):
     score: int
     hazard_ids: list[str]
     special_scenarios: list[str]
+    venue_type: Optional[str] = Field("", description="巡检场合")
     images: list[str]
     level: str
     created_at: str
     inspection_no: str = Field("", description="检查单号")
+    remarks: str = ""
+    result: str = "合格"
+    contact_name: str = ""
+    contact_phone: str = ""
 
 
 class InspectionHistoryItem(BaseModel):
@@ -211,14 +221,17 @@ class ChartDataItem(BaseModel):
 class SystemConfigItem(BaseModel):
     """系统配置项"""
     id: str
-    type: str = Field(..., description="occasion 或 scenario")
+    type: str = Field(..., description="occasion, scenario, hazard 或 area")
     label: str
     icon: str
     iconColor: Optional[str] = None
     disabled: bool = False
 
+    class Config:
+        from_attributes = True
+
 
 class SystemConfigCreate(BaseModel):
     """新增配置项请求"""
-    type: str = Field(..., description="occasion 或 scenario")
+    type: str = Field(..., description="occasion, scenario, hazard 或 area")
     label: str = Field(..., min_length=1)

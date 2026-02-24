@@ -6,8 +6,8 @@ from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
 from database import get_db
 from api.deps import get_current_user
-from model.models import User, Hazard
-from schema.schemas import UserInfo, UserStats, HazardResponse, MessageResponse
+from model.models import User, Hazard, SystemConfig
+from schema.schemas import UserInfo, UserStats, HazardResponse, MessageResponse, SystemConfigItem
 from service import user_service
 import os
 import uuid
@@ -60,3 +60,19 @@ async def upload_image(file: UploadFile = File(...)):
         f.write(content)
 
     return MessageResponse(message=f"/uploads/{filename}", success=True)
+
+
+@router.get("/settings", response_model=list[SystemConfigItem])
+def get_system_settings(db: Session = Depends(get_db)):
+    """获取系统通用配置（场合、场景、隐患类型等）"""
+    configs = db.query(SystemConfig).filter(SystemConfig.disabled == False).all()
+    return [
+        SystemConfigItem(
+            id=str(c.id),
+            type=c.type,
+            label=c.label,
+            icon=c.icon,
+            iconColor=c.icon_color,
+            disabled=c.disabled
+        ) for c in configs
+    ]
