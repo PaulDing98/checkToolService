@@ -11,18 +11,24 @@ def add_column(cursor, table, col, type):
         if "duplicate column name" in str(e).lower():
             print(f"Column {col} already exists in {table}")
         else:
-            print(f"Error adding column {col}: {e}")
+            print(f"Error adding column {col} to {table}: {e}")
 
 if os.path.exists(db_path):
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
     
-    # inspection_results
+    print(f"Migrating database at: {db_path}")
+    
+    # inspection_tasks 迁移
+    add_column(cursor, "inspection_tasks", "unit", "VARCHAR(100)")
+    
+    # inspection_results 迁移
     add_column(cursor, "inspection_results", "venue_type", "TEXT DEFAULT ''")
     add_column(cursor, "inspection_results", "remarks", "TEXT DEFAULT ''")
     add_column(cursor, "inspection_results", "result", "TEXT DEFAULT '合格'")
     add_column(cursor, "inspection_results", "contact_name", "TEXT DEFAULT ''")
     add_column(cursor, "inspection_results", "contact_phone", "TEXT DEFAULT ''")
+    add_column(cursor, "inspection_results", "inspection_no", "VARCHAR(50) DEFAULT ''")
     
     conn.commit()
     conn.close()

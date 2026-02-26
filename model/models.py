@@ -41,7 +41,8 @@ class InspectionTask(Base):
     __tablename__ = "inspection_tasks"
 
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
-    name = Column(String(100), nullable=False, comment="场所名称")
+    name = Column(String(100), nullable=False, comment="任务展示名称")
+    unit = Column(String(100), nullable=True, comment="被检单位/场所全称")
     type = Column(String(20), nullable=False, default="Regular", comment="Regular/Complaint/Special")
     venue_type = Column(String(20), nullable=True, comment="商铺/工厂/集宿楼")
     deadline = Column(String(50), nullable=False, comment="截止时间")
@@ -81,6 +82,7 @@ class InspectionResult(Base):
     contact_phone = Column(String(20), default="", comment="联系电话")
     images = Column(Text, default="", comment="图片路径列表，逗号分隔")
     level = Column(String(20), default="", comment="评级：优秀/良好/合格/不合格")
+    inspection_no = Column(String(50), default="", comment="检查单号")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # 关联

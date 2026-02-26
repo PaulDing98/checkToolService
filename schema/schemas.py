@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 Pydantic 请求/响应 Schema 定义
 用于 API 接口的参数校验与序列化

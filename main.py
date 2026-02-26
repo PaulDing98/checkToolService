@@ -40,11 +40,17 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:3000", 
+        "http://localhost:3000",
         "http://127.0.0.1:3000",
         "http://localhost:3001",
         "http://127.0.0.1:3001",
-        "http://0.0.0.0:3000"
+        "http://0.0.0.0:3000",
+        # 生产环境：服务器 IP 地址
+        "http://106.14.9.44",
+        "http://106.14.9.44:3001",
+        "http://106.14.9.44:8000",
+        # NOTE: App 端通常从 file:// 或自定义 scheme 发起请求，需要通配
+        "*",
     ],
     allow_credentials=True,
     allow_methods=["*"],

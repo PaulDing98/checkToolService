@@ -182,6 +182,7 @@ def init_db():
         gps_location="120.123,30.456",
         images="/uploads/demo1.jpg",
         level="优秀",
+        inspection_no=f"INS{datetime.now().strftime('%Y%m%d%H%M')}",
         created_at=datetime.now() - timedelta(hours=2)
     )
     db.add(result)
