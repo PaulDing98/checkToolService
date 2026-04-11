@@ -57,6 +57,7 @@ class InspectionTask(Base):
     inspector_name = Column(String(50), default="", comment="指派检查员姓名")
     priority = Column(String(10), default="中", comment="优先级：高/中/低")
     score = Column(Integer, nullable=True, comment="检查得分")
+    process_status = Column(String(20), default="检查", comment="流程阶段：检查/定期复检/整改复检")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # 关联
@@ -83,6 +84,7 @@ class InspectionResult(Base):
     images = Column(Text, default="", comment="图片路径列表，逗号分隔")
     level = Column(String(20), default="", comment="评级：优秀/良好/合格/不合格")
     inspection_no = Column(String(50), default="", comment="检查单号")
+    snapshot_data = Column(Text, default="", comment="JSON 序列化的数据快照，防止误操作丢失")
     created_at = Column(DateTime, default=datetime.utcnow)
 
     # 关联

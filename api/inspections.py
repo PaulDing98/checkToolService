@@ -89,6 +89,7 @@ def get_recent(
             score=score_letter,
             time=r.created_at.strftime("%H:%M") if r.created_at else "",
             verified=r.score >= 70,
+            image_url=task.image_url if task else "",
         ))
     return items
 
@@ -151,4 +152,6 @@ def _build_detail_response(result) -> InspectionDetailResponse:
         result=result.result or "合格",
         contact_name=result.contact_name or "",
         contact_phone=result.contact_phone or "",
+        process_status=task.process_status if task else "检查",
+        snapshot_data=result.snapshot_data or ""
     )

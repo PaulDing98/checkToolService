@@ -8,6 +8,9 @@ from model.models import User, InspectionTask, SystemConfig
 from datetime import datetime, timedelta
 import hashlib
 from typing import Optional
+import io
+import pandas as pd
+import re
 
 def get_dashboard_data(db: Session):
     """聚合 Dashboard 所需的所有数据"""
@@ -102,3 +105,68 @@ def add_config(db: Session, type: str, label: str):
         sort_order=0
     )
     return admin_repo.create_config(db, config)
+
+def import_tasks_from_excel(db: Session, file_content: bytes) -> dict:
+    """
+    从 Excel 文件导入任务
+    支持字段：场所名称, 经营地址, 所属社区, 安全巡查员 等
+    """
+    try:
+        # 使用 pandas 读取
+        df = pd.read_excel(io.BytesIO(file_content))
+        
+        # 查找需要的列 (模糊匹配)
+        cols = df.columns.tolist()
+        
+        col_unit = next((c for c in cols if '场所名称' in str(c)), None)
+        col_loc = next((c for c in cols if '经营地址' in str(c)), None)
+        col_area = next((c for c in cols if '所属社区' in str(c)), None)
+        col_inspector = next((c for c in cols if '安全巡查员' in str(c)), None)
+        col_category = next((c for c in cols if '大类' in str(c) or '小类' in str(c)), None)
+        
+        if not col_unit:
+            return {"success": False, "error": "未找到‘场所名称’列，请检查文件格式"}
+            
+        imported_count = 0
+        
+        for _, row in df.iterrows():
+            unit = str(row[col_unit]) if col_unit and pd.notna(row[col_unit]) else None
+            # 过滤 nan
+            if not unit or unit == 'nan':
+                continue
+                
+            location = str(row[col_loc]) if col_loc and pd.notna(row[col_loc]) and str(row[col_loc]) != 'nan' else ""
+            area = str(row[col_area]) if col_area and pd.notna(row[col_area]) and str(row[col_area]) != 'nan' else "未分类"
+            category = str(row[col_category]) if col_category and pd.notna(row[col_category]) and str(row[col_category]) != 'nan' else "消防巡检"
+            
+            inspector_name = ""
+            if col_inspector and pd.notna(row[col_inspector]) and str(row[col_inspector]) != 'nan':
+                info = str(row[col_inspector])
+                match = re.match(r"^([^\（\(\s]+)", info)
+                if match:
+                    inspector_name = match.group(1).strip()
+            
+            task = InspectionTask(
+                name=unit,
+                category=category,
+                area=area,
+                priority="中",
+                deadline=(datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d"),
+                location=location or f"{area} {unit}",
+                distance="500m",
+                status="Available",
+                inspector_name=inspector_name,
+            )
+            
+            if inspector_name:
+                inspector = db.query(User).filter(User.name == inspector_name).first()
+                if inspector:
+                    task.assigned_to = inspector.id
+                    task.status = "InProgress"
+            
+            admin_repo.create_task(db, task)
+            imported_count += 1
+            
+        return {"success": True, "count": imported_count}
+    except Exception as e:
+        return {"success": False, "error": str(e)}

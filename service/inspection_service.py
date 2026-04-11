@@ -5,6 +5,7 @@
 import logging
 from datetime import datetime
 from sqlalchemy.orm import Session
+from sqlalchemy import desc
 from model.models import InspectionResult
 from repository import inspection_repo, task_repo, user_repo
 from schema.schemas import InspectionSubmit
@@ -27,60 +28,57 @@ def _calculate_level(score: int) -> str:
 def submit_inspection(db: Session, data: InspectionSubmit, inspector_id: int) -> InspectionResult:
     """
     提交巡检结果
-    1. 检查是否已存在该任务的结果，存在则更新，不存在则创建
-    2. 将任务标记为已完成
-    3. 更新用户检查计数
+    1. 根据结果流转流程阶段
+    2. 始终创建新的巡检结果记录，保留历史轨迹 (Log)
+    3. 将任务标记为已完成
+    4. 更新用户检查计数
     """
-    # 检查是否已存在结果
-    existing_result = inspection_repo.get_result_by_task_id(db, data.task_id)
-    
-    if existing_result:
-        # 更新记录
-        existing_result.score = data.score
-        existing_result.hazard_ids = ",".join(data.hazard_ids)
-        existing_result.special_scenarios = ",".join(data.special_scenarios)
-        existing_result.venue_type = data.venue_type or ""
-        existing_result.remarks = data.remarks
-        existing_result.result = data.result
-        existing_result.contact_name = data.contact_name
-        existing_result.contact_phone = data.contact_phone
-        existing_result.gps_location = data.gps_location
-        existing_result.images = ",".join(data.images)
-        existing_result.level = _calculate_level(data.score)
-        existing_result.created_at = datetime.utcnow() # 更新提交时间
-        
-        db.commit()
-        db.refresh(existing_result)
-        result = existing_result
-    else:
-        # 创建新记录
-        result = InspectionResult(
-            task_id=data.task_id,
-            inspector_id=inspector_id,
-            score=data.score,
-            hazard_ids=",".join(data.hazard_ids),
-            special_scenarios=",".join(data.special_scenarios),
-            venue_type=data.venue_type or "",
-            remarks=data.remarks,
-            result=data.result,
-            contact_name=data.contact_name,
-            contact_phone=data.contact_phone,
-            gps_location=data.gps_location,
-            images=",".join(data.images),
-            level=_calculate_level(data.score),
-            created_at=datetime.utcnow(),
-        )
-        result = inspection_repo.create_result(db, result)
+    task = task_repo.get_task_by_id(db, data.task_id)
+    if not task:
+        raise ValueError("任务不存在")
 
-    # 标记任务为已完成（冗余操作但保证一致性）
+    # 流程流转逻辑
+    old_status = task.process_status or "检查"
+    if data.result == "不合格":
+        new_process_status = "整改复检"
+    else:
+        # 合格的情况下，统一进入/维持 "定期复检"
+        new_process_status = "定期复检"
+    
+    task.process_status = new_process_status
+
+    # 始终创建新记录以保留历史 log
+    result = InspectionResult(
+        task_id=data.task_id,
+        inspector_id=inspector_id,
+        score=data.score,
+        hazard_ids=",".join(data.hazard_ids),
+        special_scenarios=",".join(data.special_scenarios),
+        venue_type=data.venue_type or "",
+        remarks=data.remarks,
+        result=data.result,
+        contact_name=data.contact_name,
+        contact_phone=data.contact_phone,
+        gps_location=data.gps_location,
+        images=",".join(data.images),
+        level=_calculate_level(data.score),
+        snapshot_data=data.snapshot_data, # 保存快照
+        created_at=datetime.utcnow(),
+    )
+    result = inspection_repo.create_result(db, result)
+
+    # 标记任务为已完成
     task_repo.complete_task(db, data.task_id)
 
-    # 如果是第一次提交，更新用户统计（简单判断：如果之前没结果）
-    if not existing_result:
-        user_repo.increment_inspection_count(db, inspector_id)
+    # 更新用户统计
+    user_repo.increment_inspection_count(db, inspector_id)
 
-    logger.info(f"Inspector {inspector_id} {'updated' if existing_result else 'submitted'} result for task {data.task_id}, score={data.score}")
+    logger.info(f"Inspector {inspector_id} {old_status}->{new_process_status} result created for task {data.task_id}, result={data.result}")
     return result
+
+def get_inspection_history_by_task(db: Session, task_id: int):
+    """获取指定任务的所有历史巡检记录"""
+    return db.query(InspectionResult).filter(InspectionResult.task_id == task_id).order_by(desc(InspectionResult.created_at)).all()
 
 
 def get_inspection_detail(db: Session, result_id: int):
@@ -89,8 +87,8 @@ def get_inspection_detail(db: Session, result_id: int):
 
 
 def get_inspection_by_task(db: Session, task_id: int):
-    """根据任务 ID 获取巡检详情"""
-    return inspection_repo.get_result_by_task_id(db, task_id)
+    """根据任务 ID 获取最新的巡检详情"""
+    return db.query(InspectionResult).filter(InspectionResult.task_id == task_id).order_by(desc(InspectionResult.created_at)).first()
 
 
 def get_history(db: Session, inspector_id: int | None = None):

@@ -68,6 +68,7 @@ class TaskResponse(BaseModel):
     distance: str
     image_url: str
     status: str
+    process_status: str = "检查"
 
     class Config:
         from_attributes = True
@@ -88,6 +89,7 @@ class InspectionSubmit(BaseModel):
     result: str = "合格"
     contact_name: str = ""
     contact_phone: str = ""
+    snapshot_data: str = ""
 
 
 class InspectionDetailResponse(BaseModel):
@@ -110,6 +112,8 @@ class InspectionDetailResponse(BaseModel):
     result: str = "合格"
     contact_name: str = ""
     contact_phone: str = ""
+    process_status: str = "检查"
+    snapshot_data: str = ""
 
 
 class InspectionHistoryItem(BaseModel):
@@ -131,6 +135,7 @@ class RecentInspectionItem(BaseModel):
     score: str
     time: str
     verified: bool
+    image_url: str = ""
 
 
 # ==================== 隐患相关 ====================

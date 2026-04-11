@@ -2,7 +2,7 @@
 管理后台 API 路由
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from api.deps import get_db, get_current_user
 from schema.schemas import (
@@ -96,11 +96,10 @@ def list_tasks(
             inspectorInitial=(t.inspector_name[0] if t.inspector_name else "?") if not t.assignee else t.assignee.name[0],
             priority=t.priority,
             status=(
-                "整改中" if t.status == "Completed" and t.result and t.result.result == "不合格" 
+                t.process_status if t.status == "Completed" 
                 else {
                     "Available": "待处理", 
-                    "InProgress": "进行中", 
-                    "Completed": "已结案"
+                    "InProgress": "进行中"
                 }.get(t.status, t.status)
             ),
             date=t.deadline,
@@ -113,6 +112,15 @@ def create_task(task: AdminTaskCreate, db: Session = Depends(get_db)):
     """创建任务"""
     admin_service.create_task_dispatch(db, task.dict())
     return MessageResponse(message="任务发布成功")
+
+@router.post("/tasks/import-excel")
+def import_excel_tasks(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    """从 Excel 导入任务"""
+    content = file.file.read()
+    result = admin_service.import_tasks_from_excel(db, content)
+    if not result["success"]:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
 
 @router.delete("/tasks/{task_id}")
 def delete_task(task_id: int, db: Session = Depends(get_db)):
@@ -130,11 +138,17 @@ def return_task(task_id: int, db: Session = Depends(get_db)):
 
 @router.get("/tasks/{task_id}/result")
 def get_task_inspection_result(task_id: int, db: Session = Depends(get_db)):
-    """获取指定任务的巡检报告详情"""
+    """获取指定任务的最新巡检报告详情"""
     result = inspection_service.get_inspection_by_task(db, task_id)
     if not result:
         raise HTTPException(status_code=404, detail="该任务暂无巡检报告数据")
     return _build_detail_response(result)
+
+@router.get("/tasks/{task_id}/history")
+def get_task_inspection_history(task_id: int, db: Session = Depends(get_db)):
+    """获取指定任务的所有历史轨迹记录"""
+    results = inspection_service.get_inspection_history_by_task(db, task_id)
+    return [_build_detail_response(r) for r in results]
 
 # ==================== 人员管理 ====================
 
